@@ -32,18 +32,7 @@ npm install
 2. 在 Supabase SQL Editor 中执行 `lib/db-schema.sql` 中的 SQL 语句创建表结构
 3. 在 Supabase 中创建初始用户（可以通过 SQL 或 Supabase Dashboard）:
 
-```sql
--- 创建入库管理员
-INSERT INTO users (name, password, role) VALUES ('入库管理员1', 'password123', 'inbound_admin');
 
--- 创建库存管理员
-INSERT INTO users (name, password, role) VALUES ('牟炤辉', '9073', 'inventory_admin');
-INSERT INTO users (name, password, role) VALUES ('黄歆', '9073', 'inventory_admin');
-INSERT INTO users (name, password, role) VALUES ('刘炜', '9073', 'inventory_admin');
-INSERT INTO users (name, password, role) VALUES ('卢贤煜', '9073', 'inventory_admin');
-INSERT INTO users (name, password, role) VALUES ('杨中原', '9073', 'inventory_admin');
-INSERT INTO users (name, password, role) VALUES ('朱建辉', '9073', 'inventory_admin');
-```
 
 ### 3. 配置环境变量
 
