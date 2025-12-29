@@ -6,20 +6,28 @@ export async function GET(request: NextRequest) {
   try {
     const searchParams = request.nextUrl.searchParams
     const managerId = searchParams.get('manager_id')
+    const page = parseInt(searchParams.get('page') || '1')
+    const pageSize = parseInt(searchParams.get('page_size') || '6')
+
+    // 验证分页参数
+    const validPage = page > 0 ? page : 1
+    const validPageSize = pageSize > 0 && pageSize <= 100 ? pageSize : 6
+    const offset = (validPage - 1) * validPageSize
 
     let query = supabaseAdmin
       .from('items')
       .select(`
         *,
         manager:users!items_manager_id_fkey(id, name)
-      `)
+      `, { count: 'exact' })
       .order('created_at', { ascending: false })
+      .range(offset, offset + validPageSize - 1)
 
     if (managerId) {
       query = query.eq('manager_id', managerId)
     }
 
-    const { data, error } = await query
+    const { data, error, count } = await query
 
     if (error) {
       return NextResponse.json(
@@ -34,7 +42,17 @@ export async function GET(request: NextRequest) {
       manager_name: item.manager?.name,
     })) || []
 
-    return NextResponse.json({ items })
+    const totalPages = count ? Math.ceil(count / validPageSize) : 0
+
+    return NextResponse.json({ 
+      items,
+      pagination: {
+        page: validPage,
+        pageSize: validPageSize,
+        total: count || 0,
+        totalPages,
+      }
+    })
   } catch (error) {
     console.error('Get items error:', error)
     return NextResponse.json(

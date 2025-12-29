@@ -1,33 +1,19 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { supabaseAdmin } from '@/lib/supabase'
 
-// 更新物品（主要是出库数量）
+// 更新物品
 export async function PATCH(
   request: NextRequest,
   { params }: { params: { id: string } }
 ) {
   try {
-    const { outbound_quantity, notes } = await request.json()
+    const body = await request.json()
     const itemId = params.id
-
-    if (outbound_quantity === undefined) {
-      return NextResponse.json(
-        { error: '出库数量不能为空' },
-        { status: 400 }
-      )
-    }
-
-    if (outbound_quantity < 0) {
-      return NextResponse.json(
-        { error: '出库数量不能为负数' },
-        { status: 400 }
-      )
-    }
 
     // 先获取当前物品信息
     const { data: currentItem, error: fetchError } = await supabaseAdmin
       .from('items')
-      .select('quantity')
+      .select('quantity, outbound_quantity')
       .eq('id', itemId)
       .single()
 
@@ -38,16 +24,85 @@ export async function PATCH(
       )
     }
 
-    if (outbound_quantity > currentItem.quantity) {
-      return NextResponse.json(
-        { error: '出库数量不能大于物品数量' },
-        { status: 400 }
-      )
+    const updateData: any = {}
+
+    // 更新基本信息（入库管理员可编辑）
+    if (body.name !== undefined) {
+      if (!body.name || body.name.trim() === '') {
+        return NextResponse.json(
+          { error: '物品名称不能为空' },
+          { status: 400 }
+        )
+      }
+      updateData.name = body.name.trim()
     }
 
-    const updateData: any = { outbound_quantity }
-    if (notes !== undefined) {
-      updateData.notes = notes
+    if (body.quantity !== undefined) {
+      if (body.quantity < 0) {
+        return NextResponse.json(
+          { error: '物品数量不能为负数' },
+          { status: 400 }
+        )
+      }
+      updateData.quantity = body.quantity
+      // 如果更新了数量，需要检查出库数量是否超过新数量
+      const outboundQty = body.outbound_quantity !== undefined ? body.outbound_quantity : currentItem.outbound_quantity
+      if (outboundQty > body.quantity) {
+        return NextResponse.json(
+          { error: '出库数量不能大于物品数量' },
+          { status: 400 }
+        )
+      }
+    }
+
+    if (body.price !== undefined) {
+      if (body.price < 0) {
+        return NextResponse.json(
+          { error: '物品单价不能为负数' },
+          { status: 400 }
+        )
+      }
+      updateData.price = body.price
+    }
+
+    if (body.manager_id !== undefined) {
+      if (!body.manager_id) {
+        return NextResponse.json(
+          { error: '管理者不能为空' },
+          { status: 400 }
+        )
+      }
+      updateData.manager_id = body.manager_id
+    }
+
+    // 更新出库数量和备注（库存管理员可编辑）
+    if (body.outbound_quantity !== undefined) {
+      if (body.outbound_quantity < 0) {
+        return NextResponse.json(
+          { error: '出库数量不能为负数' },
+          { status: 400 }
+        )
+      }
+      const quantity = body.quantity !== undefined ? body.quantity : currentItem.quantity
+      if (body.outbound_quantity > quantity) {
+        return NextResponse.json(
+          { error: '出库数量不能大于物品数量' },
+          { status: 400 }
+        )
+      }
+      updateData.outbound_quantity = body.outbound_quantity
+    }
+
+    if (body.notes !== undefined) {
+      updateData.notes = body.notes
+    }
+
+    // 如果没有要更新的数据
+    if (Object.keys(updateData).length === 0) {
+      return NextResponse.json(
+        { error: '没有要更新的数据' },
+        { status: 400 }
+      )
     }
 
     const { data, error } = await supabaseAdmin
